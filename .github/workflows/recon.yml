@@ -14,15 +14,17 @@ jobs:
           latest_asset() {
             curl -s "https://api.github.com/repos/$1/releases/latest" | grep -o '"browser_download_url": "[^"]*'"$2"'[^"]*"' | head -1 | cut -d'"' -f4
           }
-          U=$(latest_asset BishopFox/jsluice 'linux-amd64') || true
-          if [ -n "$U" ]; then curl -sL --max-time 120 -o /tmp/jsluice.tgz "$U" && tar xzf /tmp/jsluice.tgz -C ~/tools/bin && chmod +x ~/tools/bin/jsluice || true; fi
+          # jsluice has NO GitHub releases — build it with Go
+          curl -sL --max-time 180 -o /tmp/go.tgz "https://go.dev/dl/go1.23.5.linux-amd64.tar.gz" && tar -C /tmp -xzf /tmp/go.tgz
+          export PATH="/tmp/go/bin:$PATH" GOPATH="$HOME/gopath" GOBIN="$HOME/tools/bin" GOPROXY=https://proxy.golang.org,direct
+          go install github.com/BishopFox/jsluice/cmd/jsluice@latest || true
           U=$(latest_asset ffuf/ffuf 'linux_amd64.tar.gz') || true
           if [ -n "$U" ]; then curl -sL --max-time 120 -o /tmp/ffuf.tgz "$U" && tar xzf /tmp/ffuf.tgz -C ~/tools/bin && chmod +x ~/tools/bin/ffuf || true; fi
           U=$(latest_asset projectdiscovery/nuclei 'linux_amd64.zip') || true
           if [ -n "$U" ]; then curl -sL --max-time 120 -o /tmp/nuclei.zip "$U" && (cd ~/tools/bin && unzip -o -q /tmp/nuclei.zip) && chmod +x ~/tools/bin/nuclei || true; fi
           U=$(latest_asset h4ckf0r0day/obscura 'linux') || true
           if [ -n "$U" ]; then curl -sL --max-time 120 -o /tmp/obscura.tgz "$U" && tar xzf /tmp/obscura.tgz -C ~/tools/bin 2>/dev/null; chmod +x ~/tools/bin/obscura 2>/dev/null || true; fi
-          pip install --quiet api-to-tools harspec || true
+          pip install --quiet 'mcp<2' api-to-tools harspec || true
           pip install --quiet git+https://github.com/obsec07/scriptlens.git || pip install --quiet scriptlens || true
           echo "--- tools in ~/tools/bin ---"
           ls ~/tools/bin || true
