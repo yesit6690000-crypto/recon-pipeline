@@ -1,0 +1,42 @@
+name: recon-pipeline
+on:
+  workflow_dispatch:
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          set -e
+          mkdir -p ~/tools/bin
+          latest_asset() {
+            curl -s "https://api.github.com/repos/$1/releases/latest" | grep -o '"browser_download_url": "[^"]*'"$2"'[^"]*"' | head -1 | cut -d'"' -f4
+          }
+          U=$(latest_asset BishopFox/jsluice 'linux-amd64') || true
+          if [ -n "$U" ]; then curl -sL --max-time 120 -o /tmp/jsluice.tgz "$U" && tar xzf /tmp/jsluice.tgz -C ~/tools/bin && chmod +x ~/tools/bin/jsluice || true; fi
+          U=$(latest_asset ffuf/ffuf 'linux_amd64.tar.gz') || true
+          if [ -n "$U" ]; then curl -sL --max-time 120 -o /tmp/ffuf.tgz "$U" && tar xzf /tmp/ffuf.tgz -C ~/tools/bin && chmod +x ~/tools/bin/ffuf || true; fi
+          U=$(latest_asset projectdiscovery/nuclei 'linux_amd64.zip') || true
+          if [ -n "$U" ]; then curl -sL --max-time 120 -o /tmp/nuclei.zip "$U" && (cd ~/tools/bin && unzip -o -q /tmp/nuclei.zip) && chmod +x ~/tools/bin/nuclei || true; fi
+          U=$(latest_asset h4ckf0r0day/obscura 'linux') || true
+          if [ -n "$U" ]; then curl -sL --max-time 120 -o /tmp/obscura.tgz "$U" && tar xzf /tmp/obscura.tgz -C ~/tools/bin 2>/dev/null; chmod +x ~/tools/bin/obscura 2>/dev/null || true; fi
+          pip install --quiet api-to-tools harspec || true
+          pip install --quiet git+https://github.com/obsec07/scriptlens.git || pip install --quiet scriptlens || true
+          echo "--- tools in ~/tools/bin ---"
+          ls ~/tools/bin || true
+          echo "--- which ---"
+          export PATH="$HOME/tools/bin:$HOME/.local/bin:$PATH"
+          which jsluice ffuf nuclei obscura || true
+      - name: Run pipeline
+        run: |
+          export PATH="$HOME/tools/bin:$HOME/.local/bin:$PATH"
+          bash run_pipeline.sh tbsnews.net prothomalo.com bd-pratidin.com
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: recon-results
+          path: results/
+          if-no-files-found: error
+          retention-days: 30
