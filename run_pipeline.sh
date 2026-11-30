@@ -21,7 +21,8 @@ get() { # get <outfile> <url>
 }
 
 run_domain() {
-  local D="$1" W="results/$D"
+  local D="$1"
+  local W="results/$D"
   mkdir -p "$W/js" "$W/hosts"
   cd "$W" || return 1
   echo "===== $D $(date -u +%FT%TZ) =====" | tee step.log
@@ -87,7 +88,7 @@ run_domain() {
     echo "JS $i $code $u ($(stat -c%s "$f" 2>/dev/null || echo 0) bytes)" >> step.log
     [ "$code" = "200" ] || continue
     if command -v jsluice >/dev/null 2>&1; then
-      { echo "### $u"; jsluice < "$f" 2>/dev/null || true; } >> jsluice_endpoints.txt
+      { echo "### $u"; jsluice urls "$f" 2>/dev/null || true; jsluice secrets "$f" 2>/dev/null || true; } >> jsluice_endpoints.txt
     fi
     # cheap pattern grep fallback (always runs)
     grep -oE '(https?://[a-zA-Z0-9./_-]+)?/(api|v1|v2|v3|graphql|json|rest)[a-zA-Z0-9./_?=&-]*' "$f" 2>/dev/null | sort -u >> js_grep_endpoints.txt || true
@@ -96,8 +97,8 @@ run_domain() {
   sort -u -o js_grep_endpoints.txt js_grep_endpoints.txt 2>/dev/null || true
   # ScriptLens on the homepage(s) if installed
   if command -v scriptlens >/dev/null 2>&1; then
-    for h in $(head -3 hosts_to_check.txt); do
-      { echo "### https://$h/"; scriptlens "https://$h/" >> scriptlens_out.txt 2>&1 || scriptlens --url "https://$h/" >> scriptlens_out.txt 2>&1 || echo "scriptlens invocation failed for $h"; } || true
+    for h in $(head -2 hosts_to_check.txt); do
+      timeout 180 scriptlens -u "https://$h/" -o "scriptlens_$h.json" >> scriptlens_out.txt 2>&1 || echo "scriptlens failed for $h" >> scriptlens_out.txt
       sleep 2
     done
   else
@@ -114,10 +115,11 @@ run_domain() {
     done
   done
   if command -v api-to-tools >/dev/null 2>&1; then
-    api-to-tools --help > api_to_tools_help.txt 2>&1 || true
-    for h in $(head -3 hosts_to_check.txt); do
-      { echo "### $h"; timeout 120 api-to-tools "https://$h/" >> api_to_tools_out.txt 2>&1 || timeout 120 api-to-tools scan "https://$h/" >> api_to_tools_out.txt 2>&1 || echo "api-to-tools invocation failed for $h"; } || true
-    done
+    while read -r s; do
+      u="${s% (*}"; echo "### $u" >> api_to_tools_out.txt
+      timeout 60 api-to-tools list "$u" >> api_to_tools_out.txt 2>&1 || echo "list failed for $u" >> api_to_tools_out.txt
+      timeout 60 api-to-tools info "$u" >> api_to_tools_out.txt 2>&1 || true
+    done < spec_paths_found.txt
   else
     echo "api-to-tools not installed" > api_to_tools_out.txt
   fi
