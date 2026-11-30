@@ -21,7 +21,8 @@ get() { # get <outfile> <url>
 }
 
 run_domain() {
-  local D="$1"
+  local D="${1:-}"
+  if [ -z "$D" ]; then echo "ERROR: run_domain called with no domain argument" >&2; return 1; fi
   local W="results/$D"
   mkdir -p "$W/js" "$W/hosts"
   cd "$W" || return 1
@@ -172,5 +173,10 @@ run_domain() {
 }
 
 mkdir -p results
+if [ "$#" -eq 0 ]; then
+  echo "Usage: bash run_pipeline.sh <domain> [<domain> ...]" >&2
+  echo "Example: bash run_pipeline.sh tbsnews.net prothomalo.com bd-pratidin.com" >&2
+  exit 1
+fi
 for d in "$@"; do run_domain "$d"; done
 echo "ALL DONE"
