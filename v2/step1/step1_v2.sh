@@ -76,7 +76,7 @@ if [ "$SKIP_V1" = "1" ]; then
   say "SKIP_V1=1 — v1 step1.sh NOT re-run; using existing subs_*.txt in $W"
 else
   say "=== Step A: v1 step1.sh ==="
-  bash "$V1DIR/step1.sh" "$D" >> "$LOG" 2>&1 || say "WARNING: v1 step1.sh exited non-zero"
+  STEP1_WORKDIR="$PWD" bash "$V1DIR/step1.sh" "$D" >> "$LOG" 2>&1 || say "WARNING: v1 step1.sh exited non-zero"
 fi
 # Coordinator fix: a fresh/--skip-v1 workdir may have no subs_*.txt yet —
 # create them so the baseline reads below are clean, no stderr noise.

@@ -113,7 +113,8 @@ elif [ -f "$BIN_CACHE/$UF_TAR" ] && [ "$(sha256sum "$BIN_CACHE/$UF_TAR" 2>/dev/n
   tar --no-same-owner -xzf "$BIN_CACHE/$UF_TAR" -C "$BIN_CACHE" >>"$LOG" 2>&1 && chmod +x "$UF_BIN" || { say "urlfinder: extract failed — engine skipped"; UF_BIN=""; }
 else
   say "urlfinder: downloading $UF_VER ..."
-  if curl -sL --max-time 120 -o "$BIN_CACHE/$UF_TAR" "$UF_URL" 2>/dev/null \
+  if curl -sL --retry 5 --retry-delay 10 --retry-max-time 300 --retry-all-errors \
+     --max-time 120 -o "$BIN_CACHE/$UF_TAR" "$UF_URL" 2>/dev/null \
      && [ "$(sha256sum "$BIN_CACHE/$UF_TAR" 2>/dev/null | awk '{print $1}')" = "$UF_SHA" ]; then
     say "urlfinder: download checksum OK"
     tar --no-same-owner -xzf "$BIN_CACHE/$UF_TAR" -C "$BIN_CACHE" >>"$LOG" 2>&1 && chmod +x "$UF_BIN" || { say "urlfinder: extract failed — engine skipped"; UF_BIN=""; }
