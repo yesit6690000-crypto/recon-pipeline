@@ -1,0 +1,44 @@
+# checksums_v2.txt — expected SHA-256 for the recon pipeline v2 pinned tools.
+# Verified 2026-11-30/2026-12-01 against the OFFICIAL release checksums files
+# (github.com/<owner>/<repo>/releases/download/<tag>/<checksums-file>).
+# Machine-checkable section: `sha256sum -c checksums_v2.txt` in the directory
+# holding the downloaded release assets (the `#` lines are skipped by sha256sum).
+# install_tools_v2.sh embeds the same hashes AND cross-checks them against the
+# upstream checksums file at install time; a mismatch fails the install.
+#
+# --- Section 1: release assets, SHA-256 verified (10) ---
+9849f4e04ee35303714e34fbc3ac8ab44ea3e448a95aa182f91e3b9b79c710ec  go1.26.11.linux-amd64.tar.gz
+b2a3c725fcb9da175159682f54d6e9149f2905b00d84d155e7efc5d599975ceb  ffuf_2.3.0_linux_amd64.tar.gz
+ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6  nuclei_3.11.1_linux_amd64.zip
+cb027ae99d0757061b70c07a15c7a80f62c5a535ab52c4a329f80c4b0a7309d2  katana_1.8.0_linux_amd64.zip
+9d8439e8b6c9aa7d1e2314817a392e00d5178da3af5652f7475f88868f418f76  httpx_1.12.0_linux_amd64.zip
+a39c3e5c7a26ef3c430915c4d6cbf7716a00f26769a75e9405aba796142eba37  subfinder_2.17.0_linux_amd64.zip
+655ea7378a0555149831dcc4c3f6aef34f3ce27eda0ce2f2721e2ca5526015d4  urlfinder_0.0.3_linux_amd64.zip
+c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e  betterleaks_1.10.1_linux_x64.tar.gz
+1816b632dfe529869c740c0913e36bd1629cb7688bd5634f4a858c1d57c88b75  trivy_0.69.3_Linux-64bit.tar.gz
+3e5668aeaa1ce36fc0a231811aca5f55c1a48051c8a4842a8d6837f321df88c4  vulnapi_Linux_x86_64.tar.gz
+#
+# --- Section 2: PyPI wheels, SHA-256 recorded from pypi.org (pip verifies TLS + exact == pin) ---
+# api-to-tools 0.14.0 wheel: 47858c0dc12eaf1fedbdc0f3ac02ebb50bd01dcd7cf37c4c6461c5b017559104  api_to_tools-0.14.0-py3-none-any.whl
+# api-to-tools 0.14.0 sdist: 25677b00e50b3a06871b9e13164652ece426ffcd968dcb0c24aa0c7eceb07069  api_to_tools-0.14.0.tar.gz
+# harspec 0.1.0 wheel: a1bd57ca8904dd836ee6b47598f020ebc61365b3c76e8f1dd7bfb236b4264bcf  harspec-0.1.0-py3-none-any.whl
+# harspec 0.1.0 sdist: e3fb1483a7eeb2f82fb9e7a8493373dc9cb04e79bb86113ddf747cab8e00f147  harspec-0.1.0.tar.gz
+# checkov 3.4.12 wheel: 35a5e2e848036966de455a19c5004714cd3de352ac22bebb30d691f668de2a87  checkov-3.4.12-py3-none-any.whl
+# checkov 3.4.12 sdist: 7b1b18ff2acbbee19728477ddd14d051fdc617f27e4200cfc2e526f0264ceb70  checkov-3.4.12.tar.gz
+# ('mcp<2' is a range pin, not an exact version — api-to-tools requires mcp<2;
+#  the exact mcp version installed is whatever pip resolves under that cap.
+#  See PINNING_REPORT.md: this is the one deliberate non-exact pin.)
+#
+# --- Section 3: NO PUBLISHED CHECKSUM — verified by re-download from official repo only ---
+# obscura v0.2.7 — h4ckf0r0day/obscura publishes NO checksums file for any
+#   release. Asset: obscura-x86_64-linux.tar.gz (72,018,118 bytes, HTTP 200
+#   verified 2026-11-30). NO hash is recorded here because none is published;
+#   do NOT invent one. install_tools_v2.sh downloads it only from the official
+#   release URL over HTTPS and smoke-tests the extracted binary.
+#
+# --- Section 4: git-only tools — pinned by commit SHA, no published checksum exists ---
+# jsluice    BishopFox/jsluice       0ddfab153e060a9eeaded4d8669233f7c071e7e4  (HEAD 2024-01-10; no releases)
+# scriptlens obsec07/scriptlens     17d056966e7bbd7cb95237cb2f660bcafd811c4a  (2026-10-31)
+# jshound    AmbitSecurity/jshound   f34f9c5dcfa0f30816a66881ea9a8d8573c24f05  (2026-10-20)
+# Integrity anchor for these three is the commit SHA itself; install_tools_v2.sh
+# verifies it with `git rev-parse HEAD` after checkout and fails on mismatch.

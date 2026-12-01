@@ -1,0 +1,52 @@
+name: recon-pipeline-v2
+# v2 hardening: every tool pinned to an exact version / commit SHA with
+# SHA-256 verification (install_tools_v2.sh). See PINNING_REPORT.md.
+# Drop-in replacement for recon.yml (v1) — same job structure
+# (install -> run -> upload artifact), plus:
+#   * matrix across the 3 domains (one fresh runner IP per domain)
+#   * egress-log step (curl ipconfig.io/json) so "fresh IP" is a per-run record
+#   * NO pull_request_target, NO fork checkout (workflow_dispatch only)
+on:
+  workflow_dispatch:
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [tbsnews.net, prothomalo.com, bd-pratidin.com]
+    env:
+      DO_NOT_TRACK: 1  # VulnAPI telemetry opt-out
+    steps:
+      - uses: actions/checkout@v4
+      - name: Egress log (fresh-IP record for this run)
+        run: |
+          echo "=== egress IP for ${{ matrix.domain }} ==="
+          curl -s --max-time 30 https://ipconfig.io/json || curl -s --max-time 30 https://ifconfig.me/all.json || echo "egress lookup failed (non-fatal, continuing)"
+          date -u +%FT%TZ
+      - name: Install tools (pinned, checksum-verified)
+        run: |
+          set -e
+          bash tools/install_tools_v2.sh
+      - name: Restore hash stores (warm Step 2 — optional, first run is cold)
+        uses: actions/download-artifact@v4
+        with:
+          name: recon-results-${{ matrix.domain }}
+          path: prev-results/
+        continue-on-error: true
+      - name: Seed hash stores
+        run: |
+          mkdir -p "results/${{ matrix.domain }}"
+          cp "prev-results/${{ matrix.domain }}/js_hashes.txt" "results/${{ matrix.domain }}/js_hashes.txt" 2>/dev/null || echo "no previous hash store (cold run — all bundles new, still correct, just slower)"
+      - name: Run pipeline
+        run: |
+          export PATH="$HOME/tools/bin:$HOME/tools/venv-v2/bin:$HOME/.local/bin:$PATH"
+          bash run_pipeline.sh "${{ matrix.domain }}"
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: recon-results-${{ matrix.domain }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 30

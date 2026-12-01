@@ -1,0 +1,9 @@
+# SHA-256 checksums — Pipeline v2 Step 3/4 tools
+# Source: official GitHub release, verified live 2026-12-01.
+# https://github.com/cerberauth/vulnapi/releases/download/v0.11.0/checksums.txt
+# Full official checksums file kept alongside as vulnapi_checksums.txt.
+3e5668aeaa1ce36fc0a231811aca5f55c1a48051c8a4842a8d6837f321df88c4  vulnapi_Linux_x86_64.tar.gz
+1a9c79938b1974562e766d1926c7996db2d4bbb048557eb0731a8d334d69f49d  vulnapi
+# Pinned Python packages (PyPI latest 2026-12-01):
+#   checkov==3.4.12  (used by checkov_spec.sh, installed only if a spec exists)
+#   mmh3==5.3.1      (optional for favicon_hash.py; pure-Python fallback built in)

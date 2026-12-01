@@ -4,7 +4,11 @@
 # Usage: bash run_pipeline.sh <domain> [<domain> ...]
 # Output: results/<domain>/ (raw outputs + index.md per domain)
 set -u
-export PATH="$HOME/tools/bin:$HOME/.local/bin:$PATH"
+export PATH="$HOME/tools/bin:$HOME/tools/venv-v2/bin:$HOME/.local/bin:$PATH"
+# Repo root at invocation (run_pipeline.sh is run from the repo root);
+# run_domain() cd's into results/<domain>, so v2 paths use $ROOT as the
+# local fallback when $GITHUB_WORKSPACE is unset (runner).
+ROOT="$PWD"
 
 UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'
 
@@ -28,32 +32,22 @@ run_domain() {
   cd "$W" || return 1
   echo "===== $D $(date -u +%FT%TZ) =====" | tee step.log
 
-  # ---- Step 1: subdomains + historical URLs ----
-  get hackertarget_hostsearch.txt "https://api.hackertarget.com/hostsearch/?q=$D" | tee -a step.log
-  get subdomain_center.json    "https://api.subdomain.center/?domain=$D" | tee -a step.log
-  get certspotter.json         "https://api.certspotter.com/v1/issuances?domain=$D&include_subdomains=true&expand=dns_names" | tee -a step.log
-  get robtex_pdns.json         "https://freeapi.robtex.com/pdns/forward/$D" | tee -a step.log
-  get ctlogs.json              "https://api.ctlogs.dev/v1/hosts/$D" | tee -a step.log
-  get otx_urllist.json         "https://otx.alienvault.com/api/v1/indicators/domain/$D/url_list?limit=100" | tee -a step.log
-  get rapiddns.html            "https://rapiddns.io/subdomain/$D" | tee -a step.log
-  get arquivo_textsearch.json  "https://arquivo.pt/textsearch?versionHistory=$D&maxItems=50" | tee -a step.log
-  get arquivo_cdx_js.json      "https://arquivo.pt/wayback/cdx?url=$D/*&output=json&filter=statuscode:200&filter=mimetype:application/javascript&collapse=urlkey&limit=200" | tee -a step.log
-  get urlscan_search.json      "https://urlscan.io/api/v1/search/?q=domain%3A$D" | tee -a step.log
-  get hackertarget_pagelinks.txt "https://api.hackertarget.com/pagelinks/?q=$D" | tee -a step.log
-
-  DE="${D//./\\.}"
-  { cat hackertarget_hostsearch.txt subdomain_center.json certspotter.json robtex_pdns.json ctlogs.json otx_urllist.json rapiddns.html urlscan_search.json 2>/dev/null; } \
-    | grep -oE '[a-zA-Z0-9_.-]+\.'"${DE}" | tr 'A-Z' 'a-z' | sed 's/^\.//; s/^\*\.//' | sort -u > subs_all.txt
-  echo "SUBDOMAINS total: $(wc -l < subs_all.txt)" | tee -a step.log
-
-  : > subs_live.txt; : > subs_dead.txt
-  while read -r s; do
-    [ -z "$s" ] && continue
-    r=$(curl -s --max-time 15 "https://dns.google/resolve?name=$s&type=A" 2>/dev/null)
-    if echo "$r" | grep -q '"Answer"'; then echo "$s" >> subs_live.txt; else echo "$s" >> subs_dead.txt; fi
-    sleep 1
-  done < subs_all.txt
-  echo "LIVE: $(wc -l < subs_live.txt) DEAD: $(wc -l < subs_dead.txt)" | tee -a step.log
+  # ---- Step 1 (v2): subdomains + historical URLs + crt.name + DoH sweep
+  #      + GitHub code search + subfinder + urlfinder ----
+  # step1_v2.sh runs the v1 sources itself (Step A), then the v2 additions,
+  # and merges everything into subs_all/live/dead in this directory.
+  # It probes proxy freshness before the Go tools and retries each Go tool
+  # once if it returns empty (OTX/Common Crawl flap through the VM proxy).
+  # On the runner, GitHub code search uses the workflow-token wrapper
+  # (gh_api_token.sh); on the VM it uses tools/gh_api.py (surrogate).
+  if [ -n "${GITHUB_WORKSPACE:-}" ]; then
+    STEP1_V2_DIR="$GITHUB_WORKSPACE/v2/step1" STEP1_V2_WORKDIR="$PWD" \
+      GH_API="$GITHUB_WORKSPACE/v2/step1/gh_api_token.sh" \
+      bash "$GITHUB_WORKSPACE/v2/step1/step1_v2.sh" "$D" | tee -a step.log
+  else
+    STEP1_V2_DIR="$ROOT/v2/step1" STEP1_V2_WORKDIR="$PWD" \
+      bash "$ROOT/v2/step1/step1_v2.sh" "$D" | tee -a step.log
+  fi
 
   # ---- Step 2: live hosts -> JS bundles -> endpoints/secrets ----
   # Cap hosts: root + www + first 10 live subdomains
@@ -88,14 +82,15 @@ run_domain() {
     code=$(curl -s -o "$f" -w '%{http_code}' --max-time 15 -A "$UA" "$u" 2>/dev/null || echo 000)
     echo "JS $i $code $u ($(stat -c%s "$f" 2>/dev/null || echo 0) bytes)" >> step.log
     [ "$code" = "200" ] || continue
-    if command -v jsluice >/dev/null 2>&1; then
-      { echo "### $u"; jsluice urls "$f" 2>/dev/null || true; jsluice secrets "$f" 2>/dev/null || true; } >> jsluice_endpoints.txt
-    fi
-    # cheap pattern grep fallback (always runs)
-    grep -oE '(https?://[a-zA-Z0-9./_-]+)?/(api|v1|v2|v3|graphql|json|rest)[a-zA-Z0-9./_?=&-]*' "$f" 2>/dev/null | sort -u >> js_grep_endpoints.txt || true
     sleep 1
   done < js_urls_clean.txt
   sort -u -o js_grep_endpoints.txt js_grep_endpoints.txt 2>/dev/null || true
+  # ---- Step 2 v2 layered (see v2/step2/) ----
+  # Phase A hash-skip + sourcemaps + fast sweep; Phase B parallel jshound
+  # + secret voters on changed bundles only; Phase C merge + hash store.
+  # (The jsluice+grep sweep above was removed from the loop — the driver
+  # re-runs it in the fast sweep with the identical commands.)
+  bash "${GITHUB_WORKSPACE:-$ROOT}/v2/step2/step2_v2.sh" "$W" >> step.log 2>&1 || echo "STEP2 v2 driver failed (see step2_v2.log)" >> step.log
   # ScriptLens on the homepage(s) if installed
   if command -v scriptlens >/dev/null 2>&1; then
     for h in $(head -2 hosts_to_check.txt); do
@@ -125,6 +120,13 @@ run_domain() {
     echo "api-to-tools not installed" > api_to_tools_out.txt
   fi
 
+  # ---- Step 3 (v2): VulnAPI discover + robots mining + spec audit ----
+  # Primary spec discovery; the v1 probe loop above stays as cheap baseline.
+  V2D="${GITHUB_WORKSPACE:-$ROOT}/v2/step34"
+  bash "$V2D/vulnapi_discover.sh" "$W" || echo "v2 step3 discover BLOCKED" | tee -a step.log
+  bash "$V2D/robots_mine.sh" "$W" || echo "v2 robots BLOCKED" | tee -a step.log
+  bash "$V2D/checkov_spec.sh" "$W" || echo "v2 checkov BLOCKED" | tee -a step.log
+
   # ---- Step 4: verify ONLY the confirmed surface (curl + Nuclei) ----
   : > nuclei_out.txt
   if command -v nuclei >/dev/null 2>&1; then
@@ -138,6 +140,12 @@ run_domain() {
     echo "nuclei not installed" >> nuclei_out.txt
   fi
 
+  # ---- Step 4 (v2): two-pass verification + favicon hash pivot ----
+  bash "$V2D/twopass_verify.sh" "$W" || echo "v2 twopass BLOCKED" | tee -a step.log
+  python3 "$V2D/favicon_hash.py" "$W" || echo "v2 favicon BLOCKED" | tee -a step.log
+  # GraphQL introspection retry: RUNNER ONLY, per v2/step34/graphql_retry_note.md
+  # (VM result was INCONCLUSIVE — POST timed out twice while GETs worked).
+
   # ---- Step 5: per-domain index ----
   {
     echo "# Index — $D (runner: $(hostname), $(date -u +%FT%TZ))"
@@ -149,6 +157,10 @@ run_domain() {
     echo
     echo "### Dead / no-answer subdomains"
     cat subs_dead.txt
+    echo
+    echo "### Step 1 v2 additions (crt.name / DoH sweep / GitHub / subfinder / urlfinder):"
+    cat step1_v2_summary.txt
+    echo
     echo
     echo "### Hosts checked: $(wc -l < hosts_to_check.txt)"
     cat hosts_to_check.txt
@@ -165,8 +177,42 @@ run_domain() {
     echo "### JS pattern-grep endpoints:"
     cat js_grep_endpoints.txt
     echo
+    echo "### Step 2 v2 layered summary:"
+    grep -E '^(HASH-SKIP|SOURCEMAPS|FAST SWEEP|JSHOUND|SECRET VOTES|MERGED)' step2_v2.log 2>/dev/null || echo none
+    echo
+    echo "### Merged endpoints (all engines, deduped):"
+    cat endpoints_merged.txt 2>/dev/null || echo none
+    echo
+    echo "### Source-map harvest:"
+    cat sourcemaps_found.txt 2>/dev/null || echo none
+    echo
+    echo "### jshound endpoints (openapi.json in jshound/):"
+    cat jshound/endpoints.txt 2>/dev/null || echo none
+    echo
+    echo "### Secret votes:"
+    cat secret_votes.md 2>/dev/null || echo none
+    echo
+    echo
     echo "### Nuclei findings:"
     cat nuclei_out.txt
+    echo
+    echo "### VulnAPI discover (v2):"
+    cat vulnapi_discover.txt
+    echo
+    echo "### Robots.txt leads (v2):"
+    cat robots_leads.txt
+    echo
+    echo "### Two-pass verified endpoints (v2):"
+    cat verified_endpoints.txt
+    echo
+    echo "### Two-pass unverified endpoints (v2):"
+    cat unverified_endpoints.txt
+    echo
+    echo "### Favicon hashes (v2):"
+    cat favicon_hashes.txt
+    echo
+    echo "### Checkov spec audit (v2):"
+    cat checkov_spec_out.txt
   } > index.md
   echo "DONE $D" | tee -a step.log
   cd ../.. || return 1
