@@ -5,6 +5,14 @@ name: recon-pipeline-v2
 # (install -> run -> upload artifact), plus:
 #   * matrix across the 3 domains (one fresh runner IP per domain)
 #   * egress-log step (curl ipconfig.io/json) so "fresh IP" is a per-run record
+#   * actions/cache warm-start for Step 2: the hash store + per-bundle
+#     fragments (sweep/, jshound/per_bundle/, sourcemaps/) persist across
+#     runs, so repeat runs skip unchanged bundles (Palo cold 465s -> warm 4s
+#     on the VM). Replaces the download-artifact seed (2026-12-01): that
+#     action can only fetch artifacts from the CURRENT run, so on a fresh
+#     run it always failed and the seed step always printed "no previous
+#     hash store" — the warm-start was a no-op. The cache restores the
+#     latest previous entry for the same domain instead.
 #   * NO pull_request_target, NO fork checkout (workflow_dispatch only)
 on:
   workflow_dispatch:
@@ -25,20 +33,22 @@ jobs:
           echo "=== egress IP for ${{ matrix.domain }} ==="
           curl -s --max-time 30 https://ipconfig.io/json || curl -s --max-time 30 https://ifconfig.me/all.json || echo "egress lookup failed (non-fatal, continuing)"
           date -u +%FT%TZ
+      - name: Restore Step 2 warm cache (hash store + per-bundle fragments)
+        uses: actions/cache@v4
+        with:
+          path: |
+            results/${{ matrix.domain }}/js_hashes.txt
+            results/${{ matrix.domain }}/sweep
+            results/${{ matrix.domain }}/jshound/per_bundle
+            results/${{ matrix.domain }}/sourcemaps
+            results/${{ matrix.domain }}/sourcemaps_missing.txt
+          key: step2-warm-${{ matrix.domain }}-${{ github.run_id }}
+          restore-keys: |
+            step2-warm-${{ matrix.domain }}-
       - name: Install tools (pinned, checksum-verified)
         run: |
           set -e
           bash tools/install_tools_v2.sh
-      - name: Restore hash stores (warm Step 2 — optional, first run is cold)
-        uses: actions/download-artifact@v4
-        with:
-          name: recon-results-${{ matrix.domain }}
-          path: prev-results/
-        continue-on-error: true
-      - name: Seed hash stores
-        run: |
-          mkdir -p "results/${{ matrix.domain }}"
-          cp "prev-results/${{ matrix.domain }}/js_hashes.txt" "results/${{ matrix.domain }}/js_hashes.txt" 2>/dev/null || echo "no previous hash store (cold run — all bundles new, still correct, just slower)"
       - name: Run pipeline
         run: |
           export PATH="$HOME/tools/bin:$HOME/tools/venv-v2/bin:$HOME/.local/bin:$PATH"
