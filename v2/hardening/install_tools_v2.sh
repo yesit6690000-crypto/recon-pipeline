@@ -80,7 +80,14 @@ VULNAPI_SHA256=3e5668aeaa1ce36fc0a231811aca5f55c1a48051c8a4842a8d6837f321df88c4
 fail() { echo "INSTALL_V2 FAIL: $*" >&2; exit 1; }
 
 dl() { # dl <url> <outfile> — -f so HTTP errors fail loud, not silent empty files
-  curl -fSL --max-time 300 --retry 2 --retry-delay 5 -o "$2" "$1"
+  # --retry-all-errors: plain --retry only retries 408/429/5xx. The GitHub
+  # release CDN can answer a bare edge error (Actions run 46564433527:
+  # HTTP 618 on Betterleaks, 0 bytes, 2 of 3 jobs dead in the same second)
+  # which --retry does NOT retry. --retry-all-errors retries any failure
+  # incl. odd 6xx. 5 retries x 10 s covers a ~1 min blip window;
+  # --retry-max-time bounds the whole retry span. SHA-256 verification
+  # still runs after every download, so a bad retry can never slip through.
+  curl -fSL --max-time 300 --retry 5 --retry-delay 10 --retry-max-time 300 --retry-all-errors -o "$2" "$1"
 }
 
 verify_sha256() { # verify_sha256 <file> <expected> <label>
