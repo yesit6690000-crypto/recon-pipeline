@@ -18,7 +18,11 @@ D="${1:-}"
 [ -z "$D" ] && { echo "Usage: step1_v2.sh <domain> [--skip-v1]" >&2; exit 1; }
 SKIP_V1=0; [ "${2:-}" = "--skip-v1" ] && SKIP_V1=1
 
-V1DIR="$HOME/workspace/documents/best-way-pipeline"
+# V1DIR: repo root, derived from this script's own location — the old
+# hardcoded $HOME/workspace/... path does not exist on the runner, so
+# v1 step1.sh failed there (Actions run 46566205850: WARNING + baseline 0).
+# Works on the VM and the runner; override with V1DIR env if needed.
+V1DIR="${V1DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 V2DIR="${STEP1_V2_DIR:-$V1DIR/v2/step1}"
 W="${STEP1_V2_WORKDIR:-$V1DIR/$D}"
 GH_API="${GH_API:-$V1DIR/tools/gh_api.py}"

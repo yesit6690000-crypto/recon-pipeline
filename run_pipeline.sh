@@ -30,6 +30,11 @@ run_domain() {
   local W="results/$D"
   mkdir -p "$W/js" "$W/hosts"
   cd "$W" || return 1
+  # W is now ABSOLUTE (cwd). The v2 drivers below are called AFTER this cd,
+  # and a relative $W would resolve UNDER the domain dir itself — Actions
+  # run 46566205850: step2_v2.sh got 'results/<domain>' and failed with
+  # "need <domain-dir> with js/", and all step34 drivers BLOCKED the same way.
+  W="$PWD"
   echo "===== $D $(date -u +%FT%TZ) =====" | tee step.log
 
   # ---- Step 1 (v2): subdomains + historical URLs + crt.name + DoH sweep

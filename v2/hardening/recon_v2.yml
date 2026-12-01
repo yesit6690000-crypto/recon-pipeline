@@ -26,6 +26,7 @@ jobs:
         domain: [tbsnews.net, prothomalo.com, bd-pratidin.com]
     env:
       DO_NOT_TRACK: 1  # VulnAPI telemetry opt-out
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # gh_api_token.sh reads it from env; NOT auto-set in run steps (run 46566205850: token missing -> empty search body -> total=None)
     steps:
       - uses: actions/checkout@v4
       - name: Egress log (fresh-IP record for this run)
