@@ -1,0 +1,18 @@
+# Ground truth — box_p22_written_exam_table.png
+# Source: Prothom Alo e-paper 2026-12-04 (Dhaka ed.), page 22 scan p22.jpg,
+# crop (x 478–932, y 614–662) — "লিখিত ও মনস্তত্ত্ব পরীক্ষা" table, §8.2
+# (Cadet Sub-Inspector (Unarmed) Recruitment Examination 2026, Bangladesh Police).
+# Transcribed by visual reading of the 3x enlarged crop. No guessing; every
+# token below was read clearly. Table: 4 columns x 4 rows = 16 cells.
+# Word/token count: 29 (whitespace-separated tokens, serial numbers count).
+
+ক্রম | লিখিত পরীক্ষার বিষয় | পূর্ণমান | সময়
+১. | ইংরেজি এবং বাংলা রচনা ও কম্পোজিশন | ১০০ | ৩ ঘণ্টা
+২. | সাধারণ জ্ঞান ও গণিত | ১০০ | ৩ ঘণ্টা
+৩. | মনস্তত্ত্ব | ৫০ | ১ ঘণ্টা
+
+# Tokens in reading order (29):
+# ক্রম, লিখিত, পরীক্ষার, বিষয়, পূর্ণমান, সময়,
+# ১., ইংরেজি, এবং, বাংলা, রচনা, ও, কম্পোজিশন, ১০০, ৩, ঘণ্টা,
+# ২., সাধারণ, জ্ঞান, ও, গণিত, ১০০, ৩, ঘণ্টা,
+# ৩., মনস্তত্ত্ব, ৫০, ১, ঘণ্টা
