@@ -1,0 +1,36 @@
+GROUND TRUTH — "আজকের আবহাওয়া" weather box
+Source: Prothom Alo e-paper, Dhaka edition, 4 Dec 2026, page 2 (p02.jpg, 955x1500)
+Crop: weather_box.jpg, 580x54 px, 12,502 bytes (12.2 KB), box (178,56)-(758,110) on p02.jpg
+Transcribed visually from the crop by a human reader. Nothing guessed; no [unreadable] spots.
+Layout: 4 columns — [header] [icon + forecast text] [icon + sun times] [icon + temperature].
+Icons (non-text elements, 3 total): (1) sun behind cloud, (2) sun + cloud, (3) sun + thermometer.
+
+--- TEXT, line by line as printed ---
+[Header]
+আজকের
+আবহাওয়া
+
+[Forecast]
+সারা দেশের আবহাওয়া শুষ্ক থাকতে পারে। রাতে
+ও ভোরের তাপমাত্রা সামান্য কমতে পারে। ভোরে
+নদী এলাকায় হালকা কুয়াশা পড়তে পারে।
+
+[Sun times]
+আজ সূর্যাস্ত : ৫টা ১১ মিনিটে
+কাল সূর্যোদয় : ৬টা ২৭ মিনিটে
+
+[Temperature]
+গতকাল দেশের তাপমাত্রা
+সর্বোচ্চ : সীতাকুণ্ডে ৩২.৫° সেলসিয়াস
+সর্বনিম্ন : তেঁতুলিয়ায় ১১.৫° সেলসিয়াস
+
+--- SCORING BAR ---
+Text tokens (space-separated, spaced colons counted as their own token): 47
+  header 2 | forecast 20 | sun times 12 | temperature 13
+Non-text elements: 3 icons (must be dropped, described, or vectorised — not rendered as text)
+Cross-check: sun-times and temperature lines match the build notes in
+  ~/workspace/documents/epaper-2026-12-04-api/notes/p02.json
+  ("আজ সূর্যাস্ত: ৫টা ১১ মিনিট। কাল সূর্যোদয়: ৬টা ২৭ মিনিট।" /
+   "গতকাল দেশের তাপমাত্রা সর্বোচ্চ: সীতাকুণ্ডে ৩২.৫° সেলসিয়াস। সর্বনিম্ন: তেঁতুলিয়ায় ১১.৫° সেলসিয়াস।")
+  — notes use "মিনিট।" (sentence end); the printed box reads "মিনিটে" (locative, no danda).
+  The printed image governs: "মিনিটে" is correct here.
